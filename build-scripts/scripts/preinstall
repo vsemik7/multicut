@@ -1,0 +1,4 @@
+#!/bin/bash
+# clean upgrade: remove a previous Multicut install
+rm -rf "/Library/Application Support/Adobe/CEP/extensions/com.mediumquality.multicut"
+exit 0

@@ -1,0 +1,10 @@
+#!/bin/bash
+# Multicut is self-signed. Adobe's documented workaround for CEP signature
+# issues (Nov 2024) is PlayerDebugMode, so enable it for the logged-in user.
+U=$(stat -f%Su /dev/console)
+if [ -n "$U" ] && [ "$U" != "root" ]; then
+  for v in 9 10 11 12 13 14; do sudo -u "$U" defaults write "com.adobe.CSXS.$v" PlayerDebugMode 1; done
+fi
+chmod -R a+rX "/Library/Application Support/Adobe/CEP/extensions/com.mediumquality.multicut"
+chmod a+x "/Library/Application Support/Adobe/CEP/extensions/com.mediumquality.multicut/vendor/ffmpeg/"*/ffmpeg
+exit 0

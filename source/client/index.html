@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Multicut</title>
+    <link rel="stylesheet" href="./style.css?v=m13" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <nav class="topbar">
+        <div class="nav-brand">Multicut</div>
+        <div class="nav-tools">
+          <div class="seg" id="langSeg" role="group" aria-label="Language">
+            <button type="button" data-lang="ru">RU</button>
+            <button type="button" data-lang="en">EN</button>
+          </div>
+          <button id="toggleLog" type="button" data-i18n="activity">Activity</button>
+        </div>
+      </nav>
+
+      <header class="hero">
+        <h1 data-i18n="heroTitle">Speaker cut</h1>
+        <p class="hero-sub" data-i18n="heroSub"></p>
+      </header>
+
+
+
+
+
+
+      <!-- presets -->
+      <section class="card preset-card">
+        <h2 data-i18n="presets">Presets</h2>
+        <div class="preset-row">
+          <select id="presetSelect"></select>
+          <button id="presetDelete" type="button" class="icon-btn" data-i18n-title="delete" aria-label="Delete">
+            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M6.8 7v4M9.2 7v4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        <div class="preset-row">
+          <input type="text" id="presetName" data-i18n-ph="presetNamePh" />
+          <button id="presetSave" type="button" class="tinted" data-i18n="save">Save</button>
+        </div>
+      </section>
+
+      <!-- step 1: speakers -->
+      <section class="card step-card">
+        <div class="section-head">
+          <h2><i class="step">1</i><span data-i18n="speakers">Speakers</span></h2>
+          <button type="button" id="refreshTracks" class="small" data-i18n="refreshTracks">Refresh tracks</button>
+        </div>
+        <p class="hint first" data-i18n="speakersHint"></p>
+        <div id="speakerList"></div>
+        <button type="button" id="addSpeaker" class="add" data-i18n="addSpeaker">+ Speaker</button>
+      </section>
+
+      <!-- step 2: cameras -->
+      <section class="card step-card mapping-card">
+        <div class="section-head">
+          <h2><i class="step">2</i><span data-i18n="cameras">Cameras</span></h2>
+        </div>
+        <p class="hint first" data-i18n="camerasHint"></p>
+        <div id="cameraList"></div>
+        <button type="button" id="addCamera" class="add" data-i18n="addCamera">+ Camera</button>
+      </section>
+
+      <!-- step 3: tempo + manual settings -->
+      <section class="card step-card tempo-card">
+        <div class="section-head">
+          <h2><i class="step">3</i><span data-i18n="tempo">Tempo</span></h2>
+          <span class="custom-badge" id="customBadge" data-i18n="custom">custom</span>
+        </div>
+        <div class="tempo-grid" id="tempoGrid">
+          <button type="button" class="tempo" data-tempo="fast"><b data-i18n="tFast">Fast</b><small data-i18n="tFastSub"></small></button>
+          <button type="button" class="tempo" data-tempo="medium"><b data-i18n="tMedium">Moderate</b><small data-i18n="tMediumSub"></small></button>
+          <button type="button" class="tempo" data-tempo="slow"><b data-i18n="tSlow">Slow</b><small data-i18n="tSlowSub"></small></button>
+        </div>
+        <details class="manual" id="cutSettings">
+          <summary><span data-i18n="advanced">Manual settings</span><span class="manual-state" id="manualState"></span></summary>
+          <div class="advanced-body">
+          <p class="hint first" data-i18n="advancedHint"></p>
+
+          <div class="group-title" data-i18n="grpRhythm">Rhythm</div>
+          <label class="field-row">
+            <span data-i18n="groupShots">Group shots</span>
+            <select id="wideFreq">
+              <option value="off" data-i18n="wfOff">Off</option>
+              <option value="low" data-i18n="wfLow">Low</option>
+              <option value="medium" data-i18n="wfMedium">Medium</option>
+              <option value="high" data-i18n="wfHigh">High</option>
+            </select>
+          </label>
+          <label class="slider"><span data-i18n="minShot"></span><input type="range" id="minShot" min="0.3" max="6" step="0.1" value="1.5" /><output id="minShotOut"></output></label>
+          <label class="slider"><span data-i18n="maxShot"></span><input type="range" id="maxShot" min="0" max="60" step="1" value="0" /><output id="maxShotOut"></output></label>
+          <label class="slider"><span data-i18n="cutawayLen"></span><input type="range" id="cutawayLen" min="0.5" max="6" step="0.1" value="2.5" /><output id="cutawayLenOut"></output></label>
+          <label class="slider"><span data-i18n="silenceWide"></span><input type="range" id="silenceWide" min="0" max="10" step="0.5" value="0" /><output id="silenceWideOut"></output></label>
+
+          <div class="group-title" data-i18n="grpReactions">Reactions</div>
+          <label class="switch-row">
+            <span><b data-i18n="optReactions"></b><small data-i18n="optReactionsHint"></small></span>
+            <input type="checkbox" id="reactions" />
+          </label>
+          <label class="slider"><span data-i18n="reactionLen"></span><input type="range" id="reactionLen" min="0.5" max="3" step="0.1" value="1.2" /><output id="reactionLenOut"></output></label>
+          <label class="slider"><span data-i18n="reactionMin"></span><input type="range" id="reactionMin" min="0.1" max="1" step="0.05" value="0.2" /><output id="reactionMinOut"></output></label>
+
+          <div class="group-title" data-i18n="grpTiming">Cut timing</div>
+          <label class="slider"><span data-i18n="delayCuts"></span><input type="range" id="delayCuts" min="0" max="1" step="0.01" value="0.1" /><output id="delayCutsOut"></output></label>
+          <label class="slider"><span data-i18n="leadIn"></span><input type="range" id="leadIn" min="0" max="0.5" step="0.01" value="0.12" /><output id="leadInOut"></output></label>
+
+          <div class="group-title" data-i18n="grpDetect">Voice detection</div>
+          <label class="slider"><span data-i18n="attack"></span><input type="range" id="attack" min="0.05" max="2" step="0.05" value="0.35" /><output id="attackOut"></output></label>
+          <label class="slider"><span data-i18n="release"></span><input type="range" id="release" min="0" max="2" step="0.05" value="0.45" /><output id="releaseOut"></output></label>
+          <label class="slider"><span data-i18n="dominance"></span><input type="range" id="dominance" min="1" max="20" step="1" value="6" /><output id="dominanceOut"></output></label>
+          <label class="slider"><span data-i18n="dbThreshold"></span><input type="range" id="dbThreshold" min="-70" max="-10" step="1" value="-50" /><output id="dbThresholdOut"></output></label>
+          <div class="threshold-head">
+            <span data-i18n="perLane">Per-mic thresholds</span>
+            <button id="resetThresholds" type="button" data-i18n="reset">Reset</button>
+          </div>
+          <div id="thresholdGrid"></div>
+          <button type="button" id="resetTempo" class="add" data-i18n="resetToTempo">Reset to tempo</button>
+        </div>
+        </details>
+      </section>
+
+      <section class="card step-card options-card">
+        <div class="section-head"><h2><i class="step">4</i><span data-i18n="stepCut">Cut</span></h2></div>
+        <label class="switch-row">
+          <span><b data-i18n="optDelete">Delete disabled clips</b><small data-i18n="optDeleteHint"></small></span>
+          <input type="checkbox" id="deleteDisabled" />
+        </label>
+      </section>
+
+      <section class="progress-card" id="progressPanel" aria-live="polite">
+        <div class="progress-meta">
+          <span id="progressLabel"></span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="progress-track"><div id="progressFill"></div></div>
+      </section>
+
+      <section class="action-grid">
+        <button id="previewEdit" class="action" data-i18n="preview">Preview</button>
+        <button id="createEdit" class="action primary" data-i18n="build">Build cut</button>
+      </section>
+
+      <section class="card result-card is-hidden" id="resultCard">
+        <div class="section-head">
+          <h2 data-i18n="result">Result</h2>
+          <span class="result-meta" id="resultMeta"></span>
+        </div>
+        <div class="stat-row" id="resultStats"></div>
+        <div id="resultCams"></div>
+      </section>
+
+      <section class="card log-card is-hidden" id="logCard">
+        <div class="section-head">
+          <h2 data-i18n="activity">Activity</h2>
+          <button id="clearLog" type="button" data-i18n="clear">Clear</button>
+        </div>
+        <pre id="log"></pre>
+      </section>
+
+      <footer>
+        <span>Multicut 1.2.2 · FFmpeg LGPL</span>
+        <button id="clearCache" type="button" class="link" data-i18n="clearCache">Clear audio cache</button>
+      </footer>
+    </div>
+
+    <script src="./lib/CSInterface.js"></script>
+    <script src="./i18n.js?v=m13"></script>
+    <script src="./algo.js?v=m13"></script>
+    <script src="./panel.js?v=m13"></script>
+  </body>
+</html>

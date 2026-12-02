@@ -1,0 +1,8 @@
+.DS_Store
+signing/
+*.pkg
+*.zxp
+source/.debug
+build-scripts/tools/
+logo/
+Как установить Multicut.txt

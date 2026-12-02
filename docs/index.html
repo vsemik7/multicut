@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multicut — auto multicam by voice for Premiere Pro</title>
+<meta name="description" content="Free Premiere Pro panel that cuts multicam podcasts and talk shows automatically: it listens to the lav mics and switches to whoever is speaking.">
+<meta property="og:title" content="Multicut — auto multicam by voice">
+<meta property="og:description" content="Free Premiere Pro panel: listens to the mics, switches cameras to whoever is speaking.">
+<meta property="og:image" content="img/logo512.png">
+<link rel="icon" href="img/favicon.png">
+<style>
+  :root {
+    --bg: #0f1012; --bg2: #16171a; --card: rgba(255,255,255,.055); --edge: rgba(255,255,255,.10);
+    --text: #f2f2f4; --text2: #a3a6ad; --text3: #6f737b; --accent: #2680eb; --accent-hi: #4a9bff;
+    --display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    --body: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 var(--body); -webkit-font-smoothing: antialiased; }
+  body::before { content: ""; position: fixed; inset: -20vh -10vw auto; height: 90vh; z-index: -1;
+    background: radial-gradient(60% 60% at 50% 0%, rgba(38,128,235,.28), transparent 70%); pointer-events: none; }
+  a { color: var(--accent-hi); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  nav { position: sticky; top: 0; z-index: 10; backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%);
+    background: rgba(15,16,18,.72); border-bottom: 1px solid rgba(255,255,255,.06); }
+  nav .wrap { display: flex; align-items: center; gap: 18px; height: 58px; }
+  .brand { display: flex; align-items: center; gap: 10px; font: 650 17px/1 var(--display); color: var(--text); letter-spacing: -.01em; }
+  .brand img { width: 28px; height: 28px; }
+  nav .links { margin-left: auto; display: flex; gap: 22px; font-size: 14px; }
+  nav .links a { color: var(--text2); }
+  nav .links a:hover { color: var(--text); text-decoration: none; }
+  .lang { display: inline-flex; padding: 2px; border-radius: 999px; background: rgba(255,255,255,.06); border: 1px solid var(--edge); }
+  .lang button { border: 0; background: transparent; color: var(--text2); font: 600 12px/1 var(--body); padding: 6px 11px; border-radius: 999px; cursor: pointer; }
+  .lang button.on { background: rgba(255,255,255,.14); color: var(--text); }
+
+  header.hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 56px; align-items: center; padding: 80px 0 72px; }
+  .hero .icon { width: 96px; height: 96px; filter: drop-shadow(0 12px 30px rgba(38,128,235,.45)); }
+  h1 { font: 700 clamp(40px, 6vw, 64px)/1.03 var(--display); letter-spacing: -.035em; margin: 22px 0 18px; }
+  h1 em { font-style: normal; color: var(--accent-hi); }
+  .lead { font-size: 19px; color: var(--text2); max-width: 520px; margin: 0 0 30px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 13px 22px; border-radius: 999px; font: 600 15px/1 var(--body); }
+  .btn.primary { background: linear-gradient(180deg, var(--accent-hi), var(--accent)); color: #fff; box-shadow: 0 8px 30px rgba(38,128,235,.4), inset 0 1px 0 rgba(255,255,255,.3); }
+  .btn.ghost { background: var(--card); color: var(--text); border: 1px solid var(--edge); }
+  .btn:hover { text-decoration: none; filter: brightness(1.08); }
+  .meta { margin-top: 14px; font-size: 13px; color: var(--text3); }
+  .shot { justify-self: center; width: 100%; max-width: 380px; border-radius: 22px; overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.08); }
+  .shot img { display: block; width: 100%; }
+
+  section { padding: 72px 0; border-top: 1px solid rgba(255,255,255,.05); }
+  h2 { font: 700 clamp(28px, 4vw, 40px)/1.1 var(--display); letter-spacing: -.025em; margin: 0 0 12px; }
+  .sub { color: var(--text2); margin: 0 0 40px; max-width: 620px; font-size: 17px; }
+
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--edge); border-radius: 20px; padding: 24px; }
+  .card h3 { font: 650 17px/1.25 var(--display); margin: 0 0 8px; letter-spacing: -.01em; }
+  .card p { margin: 0; color: var(--text2); font-size: 15px; }
+  .card .ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 14px;
+    background: rgba(38,128,235,.16); color: var(--accent-hi); font-size: 17px; }
+
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; counter-reset: s; }
+  .steps .card::before { counter-increment: s; content: counter(s); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+    background: linear-gradient(180deg, var(--accent-hi), var(--accent)); font: 700 14px/1 var(--display); margin-bottom: 14px; }
+
+  .tempos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .tempo b { display: block; font: 650 20px/1.2 var(--display); margin-bottom: 4px; }
+  .tempo small { color: var(--accent-hi); font-weight: 600; font-size: 13px; }
+  .tempo p { margin-top: 10px; }
+
+  .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .gallery figure { margin: 0; }
+  .gallery img { width: 100%; border-radius: 16px; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 20px 50px rgba(0,0,0,.5); display: block; }
+  .gallery figcaption { color: var(--text3); font-size: 13px; margin-top: 10px; text-align: center; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 8px; }
+  .stat b { display: block; font: 700 40px/1 var(--display); letter-spacing: -.03em; }
+  .stat span { color: var(--text2); font-size: 14px; }
+
+  ol.install { margin: 0; padding-left: 22px; color: var(--text2); }
+  ol.install li { margin: 0 0 12px; }
+  ol.install b { color: var(--text); }
+  code { font: 13px/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: rgba(255,255,255,.08); padding: 2px 6px; border-radius: 6px; color: var(--text); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  footer { padding: 40px 0 60px; color: var(--text3); font-size: 13px; border-top: 1px solid rgba(255,255,255,.05); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; }
+
+  html:not([lang="ru"]) [data-l="ru"], html[lang="ru"] [data-l="en"] { display: none !important; }
+
+  @media (max-width: 900px) {
+    header.hero { grid-template-columns: 1fr; padding-top: 48px; }
+    .grid, .tempos, .gallery { grid-template-columns: 1fr 1fr; }
+    .steps { grid-template-columns: 1fr 1fr; }
+    nav .links { display: none; }
+    .lang { margin-left: auto; }
+  }
+  @media (max-width: 600px) {
+    .grid, .tempos, .gallery, .steps, .two, .stats { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#"><img src="img/logo.png" alt="">Multicut</a>
+    <div class="links">
+      <a href="#features"><span data-l="en">Features</span><span data-l="ru">Возможности</span></a>
+      <a href="#how"><span data-l="en">How it works</span><span data-l="ru">Как работает</span></a>
+      <a href="#install"><span data-l="en">Install</span><span data-l="ru">Установка</span></a>
+      <a href="https://github.com/vsemik7/multicut">GitHub</a>
+    </div>
+    <div class="lang"><button data-set="en">EN</button><button data-set="ru">RU</button></div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <header class="hero">
+    <div>
+      <img class="icon" src="img/logo512.png" alt="Multicut">
+      <h1 data-l="en">Multicam that <em>cuts itself</em>.</h1>
+      <h1 data-l="ru">Мультикам, который <em>режется сам</em>.</h1>
+      <p class="lead" data-l="en">A free Premiere Pro panel for podcasts and talk shows. Multicut listens to every lav mic on your timeline and switches to the camera of whoever is speaking — with reactions, wide shots and three editing tempos.</p>
+      <p class="lead" data-l="ru">Бесплатная панель для Premiere Pro для подкастов и разговорных шоу. Multicut слушает петлички на таймлайне и ставит камеру того, кто говорит: с реакциями, общими планами и тремя темпами монтажа.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/vsemik7/multicut/releases/latest">
+          <span data-l="en">Download for Mac</span><span data-l="ru">Скачать для Mac</span>
+        </a>
+        <a class="btn ghost" href="https://github.com/vsemik7/multicut"><span data-l="en">Source code</span><span data-l="ru">Исходный код</span></a>
+      </div>
+      <div class="meta" data-l="en">macOS · Premiere Pro 2022 or newer · free & open source</div>
+      <div class="meta" data-l="ru">macOS · Premiere Pro 2022 и новее · бесплатно, открытый код</div>
+    </div>
+    <div class="shot">
+      <img data-l="en" src="img/demo_en.gif" alt="Multicut panel demo">
+      <img data-l="ru" src="img/demo_ru.gif" alt="Демо панели Multicut">
+    </div>
+  </header>
+
+  <section>
+    <div class="stats">
+      <div class="stat"><b>~5 <span data-l="en">min</span><span data-l="ru">мин</span></b>
+        <span data-l="en">to cut a 51-minute episode with 6 mics and 3 cameras</span>
+        <span data-l="ru">на 51-минутный выпуск: 6 микрофонов, 3 камеры</span></div>
+      <div class="stat"><b>1000+</b>
+        <span data-l="en">cuts placed automatically, frame-accurate</span>
+        <span data-l="ru">склеек автоматически, с точностью до кадра</span></div>
+      <div class="stat"><b>0</b>
+        <span data-l="en">timeline prep — use your sequence as it is</span>
+        <span data-l="ru">подготовки таймлайна: работает с секвенцией как есть</span></div>
+    </div>
+  </section>
+
+  <section id="features">
+    <h2 data-l="en">Everything AutoPod does. Free.</h2>
+    <h2 data-l="ru">Всё, что умеет AutoPod. Бесплатно.</h2>
+    <p class="sub" data-l="en">Built by editors for real multicam shows, tested on long episodes with many speakers.</p>
+    <p class="sub" data-l="ru">Сделано монтажёрами для настоящих мультикам-шоу и проверено на длинных выпусках с кучей спикеров.</p>
+    <div class="grid">
+      <div class="card"><div class="ic">🎙</div>
+        <h3 data-l="en">Any track, any order</h3><h3 data-l="ru">Любые дорожки</h3>
+        <p data-l="en">Pick an audio track for each speaker and a video track for each camera. No need to rearrange the timeline.</p>
+        <p data-l="ru">Выбери аудиодорожку для каждого спикера и видеодорожку для каждой камеры. Переставлять ничего не нужно.</p></div>
+      <div class="card"><div class="ic">🎥</div>
+        <h3 data-l="en">Several people per camera</h3><h3 data-l="ru">Несколько человек в кадре</h3>
+        <p data-l="en">Tick who each camera shows. When two people talk over each other, Multicut goes to the shot that has both.</p>
+        <p data-l="ru">Отметь, кого показывает каждая камера. Когда двое говорят одновременно, Multicut уходит на план, где видно обоих.</p></div>
+      <div class="card"><div class="ic">😂</div>
+        <h3 data-l="en">Reactions</h3><h3 data-l="ru">Реакции</h3>
+        <p data-l="en">Laughs, gasps and short outbursts get a quick cutaway to whoever reacted, even off-camera.</p>
+        <p data-l="ru">Смех, возгласы и короткие реплики получают быструю перебивку на того, кто среагировал, даже если он был не в кадре.</p></div>
+      <div class="card"><div class="ic">⚡️</div>
+        <h3 data-l="en">Three tempos</h3><h3 data-l="ru">Три темпа</h3>
+        <p data-l="en">Fast, Moderate or Slow — then fine-tune shot length, wide-shot frequency, sensitivity and timing by hand.</p>
+        <p data-l="ru">Быстрый, умеренный или медленный, а дальше можно руками подстроить длину плана, частоту общих, чувствительность и задержки.</p></div>
+      <div class="card"><div class="ic">✂️</div>
+        <h3 data-l="en">Disable or delete</h3><h3 data-l="ru">Выключить или удалить</h3>
+        <p data-l="en">Unused pieces are disabled or removed. Cuts go into a copy of your sequence, so the original stays untouched.</p>
+        <p data-l="ru">Лишние куски выключаются или удаляются. Склейки пишутся в копию секвенции, оригинал не трогается.</p></div>
+      <div class="card"><div class="ic">💾</div>
+        <h3 data-l="en">Presets & cache</h3><h3 data-l="ru">Пресеты и кэш</h3>
+        <p data-l="en">Save the speaker and camera layout of your show. Audio analysis is cached, so re-runs with new settings are fast.</p>
+        <p data-l="ru">Сохрани раскладку спикеров и камер своего шоу. Анализ звука кэшируется, поэтому повторный прогон с новыми настройками идёт быстро.</p></div>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2 data-l="en">Four steps</h2><h2 data-l="ru">Четыре шага</h2>
+    <p class="sub" data-l="en">The panel walks you through the same order every time.</p>
+    <p class="sub" data-l="ru">Панель каждый раз ведёт по одним и тем же шагам.</p>
+    <div class="steps">
+      <div class="card"><h3 data-l="en">Speakers</h3><h3 data-l="ru">Спикеры</h3>
+        <p data-l="en">Choose each lav mic track and type a name.</p><p data-l="ru">Выбери дорожку петлички и подпиши имя.</p></div>
+      <div class="card"><h3 data-l="en">Cameras</h3><h3 data-l="ru">Камеры</h3>
+        <p data-l="en">Choose each camera track and tick who is in the shot.</p><p data-l="ru">Выбери дорожку камеры и отметь, кто в кадре.</p></div>
+      <div class="card"><h3 data-l="en">Tempo</h3><h3 data-l="ru">Темп</h3>
+        <p data-l="en">Fast, Moderate or Slow, plus manual settings if you want.</p><p data-l="ru">Быстрый, умеренный или медленный, при желании ручная настройка.</p></div>
+      <div class="card"><h3 data-l="en">Cut</h3><h3 data-l="ru">Нарезка</h3>
+        <p data-l="en">Press the button. A new sequence with all cuts appears.</p><p data-l="ru">Нажми кнопку, и появится новая секвенция со всеми склейками.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 data-l="en">Pick a tempo</h2><h2 data-l="ru">Выбери темп</h2>
+    <p class="sub" data-l="en">Each tempo is a full set of settings. Change any of them and the panel marks it as custom.</p>
+    <p class="sub" data-l="ru">Каждый темп — это готовый набор настроек. Если поменять любую, панель пометит темп как «свой».</p>
+    <div class="tempos">
+      <div class="card tempo"><b data-l="en">Fast</b><b data-l="ru">Быстрый</b>
+        <small data-l="en">dynamic cutting, reacts to everything</small><small data-l="ru">динамичный монтаж, реакции на всё</small>
+        <p data-l="en">Shots from 1 second, quick reactions, wide shot on any crosstalk.</p><p data-l="ru">Планы от 1 секунды, быстрые реакции, общий план на любую перебивку.</p></div>
+      <div class="card tempo"><b data-l="en">Moderate</b><b data-l="ru">Умеренный</b>
+        <small data-l="en">talk show</small><small data-l="ru">разговорное шоу</small>
+        <p data-l="en">Shots from 2 seconds, cutaway after 15 seconds on one face, reactions on.</p><p data-l="ru">Планы от 2 секунд, перебивка после 15 секунд на одном лице, реакции включены.</p></div>
+      <div class="card tempo"><b data-l="en">Slow</b><b data-l="ru">Медленный</b>
+        <small data-l="en">podcast</small><small data-l="ru">подкаст</small>
+        <p data-l="en">Long calm shots, wide shot in pauses, no reactions.</p><p data-l="ru">Длинные спокойные планы, общий план в паузах, без реакций.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 data-l="en">Screenshots</h2><h2 data-l="ru">Скриншоты</h2>
+    <p class="sub" data-l="en">Premiere-style dark interface in English and Russian.</p>
+    <p class="sub" data-l="ru">Тёмный интерфейс в стиле Premiere, на русском и английском.</p>
+    <div class="gallery">
+      <figure><img data-l="en" src="img/en_f2_cameras.jpg" alt=""><img data-l="ru" src="img/ru_f2_cameras.jpg" alt="">
+        <figcaption data-l="en">Who is in each camera</figcaption><figcaption data-l="ru">Кто в какой камере</figcaption></figure>
+      <figure><img data-l="en" src="img/en_f3_tempo.jpg" alt=""><img data-l="ru" src="img/ru_f3_tempo.jpg" alt="">
+        <figcaption data-l="en">Tempo and cut</figcaption><figcaption data-l="ru">Темп и нарезка</figcaption></figure>
+      <figure><img data-l="en" src="img/en_f5_result.jpg" alt=""><img data-l="ru" src="img/ru_f5_result.jpg" alt="">
+        <figcaption data-l="en">Result: shots and camera share</figcaption><figcaption data-l="ru">Результат: планы и доля каждой камеры</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2 data-l="en">Install</h2><h2 data-l="ru">Установка</h2>
+    <p class="sub" data-l="en">One installer, about a minute.</p><p class="sub" data-l="ru">Один установщик, около минуты.</p>
+    <div class="two">
+      <div class="card">
+        <ol class="install" data-l="en">
+          <li>Quit Premiere Pro and download <b>Multicut.pkg</b> from <a href="https://github.com/vsemik7/multicut/releases/latest">Releases</a>.</li>
+          <li>Open it. If macOS blocks it: <b>System Settings → Privacy &amp; Security → Open Anyway</b>.</li>
+          <li>Start Premiere and open <b>Window → Extensions → Multicut</b>.</li>
+        </ol>
+        <ol class="install" data-l="ru">
+          <li>Закрой Premiere Pro и скачай <b>Multicut.pkg</b> на странице <a href="https://github.com/vsemik7/multicut/releases/latest">Releases</a>.</li>
+          <li>Открой его. Если macOS не даёт: <b>Системные настройки → Конфиденциальность и безопасность → Всё равно открыть</b>.</li>
+          <li>Запусти Premiere и открой <b>Window → Extensions → Multicut</b>.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3 data-l="en">Requirements</h3><h3 data-l="ru">Требования</h3>
+        <p data-l="en">macOS (Apple silicon or Intel) and Adobe Premiere Pro 2022 or newer. FFmpeg is bundled — nothing else to install.</p>
+        <p data-l="ru">macOS (Apple silicon или Intel) и Adobe Premiere Pro 2022 или новее. FFmpeg уже внутри, больше ничего ставить не нужно.</p>
+        <p style="margin-top:14px" data-l="en">Something went wrong? Press <b>Activity</b> in the panel and attach a screenshot to an <a href="https://github.com/vsemik7/multicut/issues">issue</a>.</p>
+        <p style="margin-top:14px" data-l="ru">Что-то не так? Нажми <b>Журнал</b> в панели и приложи скрин к <a href="https://github.com/vsemik7/multicut/issues">issue</a>.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Multicut · Medium Quality</span>
+    <span data-l="en">MIT license · FFmpeg LGPL · based in part on Podclip (MIT). Not affiliated with Adobe.</span>
+    <span data-l="ru">Лицензия MIT · FFmpeg LGPL · частично основано на Podclip (MIT). Не связано с Adobe.</span>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    var saved = localStorage.getItem("mcLang");
+    var lang = saved || ((navigator.language || "en").toLowerCase().indexOf("ru") === 0 ? "ru" : "en");
+    function set(l) {
+      document.documentElement.lang = l; localStorage.setItem("mcLang", l);
+      document.querySelectorAll(".lang button").forEach(function (b) { b.classList.toggle("on", b.dataset.set === l); });
+    }
+    document.querySelectorAll(".lang button").forEach(function (b) { b.addEventListener("click", function () { set(b.dataset.set); }); });
+    set(lang);
+  })();
+</script>
+</body>
+</html>
