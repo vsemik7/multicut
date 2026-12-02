@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://vsemik7.github.io/multicut/sitemap.xml
