@@ -7,6 +7,7 @@
   Free, open source alternative to AutoPod.<br><br>
   <a href="https://github.com/vsemik7/multicut/releases/latest"><b>Download for Mac</b></a> ·
   <a href="https://vsemik7.github.io/multicut/">Website</a> ·
+  <a href="https://t.me/v_semik">Telegram</a> ·
   <a href="#русский">Русский</a>
 </p>
 
@@ -32,7 +33,7 @@ Multicut listens to every lav mic on your Premiere timeline and switches to the 
 3. **Tempo** — Fast, Moderate or Slow, plus manual settings if you want.
 4. **Cut** — press *Build cut* and wait for the new sequence.
 
-If something goes wrong, press **Activity** in the panel and attach a screenshot to an [issue](https://github.com/vsemik7/multicut/issues).
+If something goes wrong, press **Activity** in the panel and attach a screenshot to an [issue](https://github.com/vsemik7/multicut/issues) or send it on [Telegram](https://t.me/v_semik).
 
 ## Install
 
@@ -88,7 +89,7 @@ Multicut слушает петлички на таймлайне Premiere и с�
 3. **Темп** — быстрый, умеренный или медленный, при желании ручная настройка.
 4. **Нарезка** — нажми «Нарезать» и дождись новой секвенции.
 
-Если что-то пошло не так, нажми **Журнал** в панели и приложи скрин к [issue](https://github.com/vsemik7/multicut/issues).
+Если что-то пошло не так, нажми **Журнал** в панели и приложи скрин к [issue](https://github.com/vsemik7/multicut/issues) или пришли в [Telegram](https://t.me/v_semik).
 
 ### Установка
 
@@ -107,6 +108,11 @@ Multicut слушает петлички на таймлайне Premiere и с�
 </p>
 
 ---
+
+## Contact
+
+Questions, ideas, bugs: [Telegram @v_semik](https://t.me/v_semik) or [GitHub Issues](https://github.com/vsemik7/multicut/issues).
+Вопросы, идеи, баги: [Telegram @v_semik](https://t.me/v_semik) или [GitHub Issues](https://github.com/vsemik7/multicut/issues).
 
 ## License
 
