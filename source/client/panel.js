@@ -12,7 +12,7 @@
  */
 
 (function () {
-  var BUILD = "multicut-1.2.5";
+  var BUILD = "multicut-1.2.6";
   var cs = (typeof CSInterface !== "undefined") ? new CSInterface() : null;
   var inPremiere = !!(cs && typeof window.__adobe_cep__ !== "undefined");
   var hasNode = typeof require === "function";
