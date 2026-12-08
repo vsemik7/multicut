@@ -116,4 +116,4 @@ Questions, ideas, bugs: [Telegram @v_semik](https://t.me/v_semik) or [GitHub Iss
 
 ## License
 
-MIT © 2026 Medium Quality. Parts of the code are derived from [Podclip](source/LICENSE-podclip.txt) (MIT). Bundled FFmpeg is LGPL, see `source/vendor/ffmpeg/licenses`. Not affiliated with Adobe.
+MIT © 2026 Vlad Semikov. Parts of the code are derived from [Podclip](source/LICENSE-podclip.txt) (MIT). Bundled FFmpeg is LGPL, see `source/vendor/ffmpeg/licenses`. Not affiliated with Adobe.

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="11.0" ExtensionBundleId="com.mediumquality.multicut" ExtensionBundleVersion="1.2.2"
+<ExtensionManifest Version="11.0" ExtensionBundleId="com.mediumquality.multicut" ExtensionBundleVersion="1.2.4"
                    ExtensionBundleName="Multicut"
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
     <ExtensionList>
-        <Extension Id="com.mediumquality.multicut" Version="1.2.2"/>
+        <Extension Id="com.mediumquality.multicut" Version="1.2.4"/>
     </ExtensionList>
     <ExecutionEnvironment>
         <HostList>

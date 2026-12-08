@@ -12,7 +12,7 @@
  */
 
 (function () {
-  var BUILD = "multicut-1.2";
+  var BUILD = "multicut-1.2.4";
   var cs = (typeof CSInterface !== "undefined") ? new CSInterface() : null;
   var inPremiere = !!(cs && typeof window.__adobe_cep__ !== "undefined");
   var hasNode = typeof require === "function";
@@ -594,6 +594,7 @@
   // audio: timeline export + cache
   // ===================================================================
   var WAV_PRESET = ""; // host finds the preset inside the running Premiere
+  var SILENT_DB = -80;  // peak below this = the render came out silent
   var memCurves = {};
   function cacheDir() {
     var os = require("os"), fs = require("fs"), path = require("path");
@@ -712,19 +713,36 @@
           var wav = require("path").join(cacheDir(), sig + ".wav");
           var fs = require("fs");
           setProgress(pBase + 6 + Math.round((i / st.speakers.length) * pSpan), label + "…");
-          var getWav;
-          if (memCurves[sig]) { log(t("fromCache", { spk: label, tr: trName })); getWav = Promise.resolve(null); }
-          else if (fs.existsSync(wav) && fs.statSync(wav).size > 1000) { log(t("fromCache", { spk: label, tr: trName })); getWav = Promise.resolve(wav); }
-          else {
-            log(t("exportTrack", { spk: label, tr: trName }));
-            getWav = hostJSON("MulticutHost.exportTrackAudio(" + track.index + "," + JSON.stringify(wav) + "," + JSON.stringify(WAV_PRESET) + ")", 900000)
-              .then(function (er) { log(t("exported", { spk: label, tr: trName, mb: Math.round(er.size / 1048576) })); return er.path; });
+          // Premiere sometimes renders a track as pure silence. Never trust a
+          // silent cached result: drop it and render the track once more.
+          function loadCurve(fresh) {
+            var getWav, cached = false;
+            if (!fresh && memCurves[sig]) { cached = true; log(t("fromCache", { spk: label, tr: trName })); getWav = Promise.resolve(null); }
+            else if (!fresh && fs.existsSync(wav) && fs.statSync(wav).size > 1000) { cached = true; log(t("fromCache", { spk: label, tr: trName })); getWav = Promise.resolve(wav); }
+            else {
+              log(t("exportTrack", { spk: label, tr: trName }));
+              getWav = hostJSON("MulticutHost.exportTrackAudio(" + track.index + "," + JSON.stringify(wav) + "," + JSON.stringify(WAV_PRESET) + ")", 900000)
+                .then(function (er) { log(t("exported", { spk: label, tr: trName, mb: Math.round(er.size / 1048576) })); return er.path; });
+            }
+            return getWav.then(function (p) {
+              if (!p) return memCurves[sig];
+              return window.MulticutAnalyzer.analyzeAudioTrack({ clips: [{ mediaPath: p, startSec: 0, endSec: totalDur, inPointSec: 0 }] }, totalDur, null, null)
+                .then(function (curve) { memCurves[sig] = curve; return curve; });
+            }).then(function (curve) {
+              if (curveStats(curve, 0).max > SILENT_DB) return curve;
+              if (cached) {
+                log(t("silentCache", { spk: label, tr: trName }), "warn");
+                delete memCurves[sig];
+                try { fs.unlinkSync(wav); } catch (e) {}
+                return loadCurve(true);
+              }
+              log(t("silentTrack", { spk: label, tr: trName }), "warn");
+              delete memCurves[sig];
+              try { fs.unlinkSync(wav); } catch (e) {}
+              return curve;
+            });
           }
-          return getWav.then(function (p) {
-            if (!p) return memCurves[sig];
-            return window.MulticutAnalyzer.analyzeAudioTrack({ clips: [{ mediaPath: p, startSec: 0, endSec: totalDur, inPointSec: 0 }] }, totalDur, null, null)
-              .then(function (curve) { memCurves[sig] = curve; return curve; });
-          }).then(function (curve) {
+          return loadCurve(false).then(function (curve) {
             curves[key] = curve;
             var thr = (sp.thr === undefined || sp.thr === null) ? st.dbThreshold : sp.thr;
             var s2 = curveStats(curve, thr);

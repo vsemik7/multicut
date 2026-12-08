@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build a signed Multicut installer.
-#   VERSION=1.2.2 ./build-scripts/build.sh
+#   VERSION=1.2.4 ./build-scripts/build.sh
 # Needs: signing/multicut.p12 + signing/password.txt (your own self-signed cert),
 #        ZXPSignCmd 4.1.3 in build-scripts/tools/ (https://github.com/Adobe-CEP/CEP-Resources).
 set -euo pipefail

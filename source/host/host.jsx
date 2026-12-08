@@ -17,6 +17,166 @@
 
 #target premierepro
 
+// ExtendScript does not guarantee a global JSON object. Other Premiere panels
+// sometimes load one into the shared scripting engine, which made Multicut's
+// host bridge depend on panel load order. Provide the small JSON surface used
+// below when the host does not already provide it.
+if (typeof JSON === "undefined") JSON = {};
+(function (json) {
+  if (typeof json.stringify !== "function") {
+    json.stringify = function (value) {
+      var stack = [];
+
+      function quote(text) {
+        var out = '"', i, ch, code;
+        text = String(text);
+        for (i = 0; i < text.length; i++) {
+          ch = text.charAt(i);
+          code = text.charCodeAt(i);
+          if (ch === '"') out += '\\"';
+          else if (ch === "\\") out += "\\\\";
+          else if (ch === "\b") out += "\\b";
+          else if (ch === "\f") out += "\\f";
+          else if (ch === "\n") out += "\\n";
+          else if (ch === "\r") out += "\\r";
+          else if (ch === "\t") out += "\\t";
+          else if (code < 32 || code === 0x2028 || code === 0x2029) {
+            out += "\\u" + ("0000" + code.toString(16)).slice(-4);
+          } else out += ch;
+        }
+        return out + '"';
+      }
+
+      function encode(item) {
+        var type = typeof item, i, key, part, parts = [], isArray;
+        if (item === null) return "null";
+        if (type === "string") return quote(item);
+        if (type === "number") return isFinite(item) ? String(item) : "null";
+        if (type === "boolean") return item ? "true" : "false";
+        if (type !== "object") return undefined;
+
+        for (i = 0; i < stack.length; i++) {
+          if (stack[i] === item) throw new Error("Converting circular structure to JSON");
+        }
+        stack.push(item);
+        isArray = Object.prototype.toString.call(item) === "[object Array]";
+        if (isArray) {
+          for (i = 0; i < item.length; i++) {
+            part = encode(item[i]);
+            parts.push(part === undefined ? "null" : part);
+          }
+          stack.pop();
+          return "[" + parts.join(",") + "]";
+        }
+        for (key in item) {
+          if (Object.prototype.hasOwnProperty.call(item, key)) {
+            part = encode(item[key]);
+            if (part !== undefined) parts.push(quote(key) + ":" + part);
+          }
+        }
+        stack.pop();
+        return "{" + parts.join(",") + "}";
+      }
+
+      return encode(value);
+    };
+  }
+
+  if (typeof json.parse !== "function") {
+    json.parse = function (text) {
+      text = String(text);
+      var pos = 0;
+
+      function fail() { throw new Error("Invalid JSON at position " + pos); }
+      function whitespace() {
+        while (text.charAt(pos) === " " || text.charAt(pos) === "\t" || text.charAt(pos) === "\r" || text.charAt(pos) === "\n") pos++;
+      }
+      function stringValue() {
+        var out = "", ch, esc, hex;
+        if (text.charAt(pos++) !== '"') fail();
+        while (pos < text.length) {
+          ch = text.charAt(pos++);
+          if (ch === '"') return out;
+          if (ch === "\\") {
+            esc = text.charAt(pos++);
+            if (esc === '"' || esc === "\\" || esc === "/") out += esc;
+            else if (esc === "b") out += "\b";
+            else if (esc === "f") out += "\f";
+            else if (esc === "n") out += "\n";
+            else if (esc === "r") out += "\r";
+            else if (esc === "t") out += "\t";
+            else if (esc === "u") {
+              hex = text.substr(pos, 4);
+              if (!/^[0-9a-fA-F]{4}$/.test(hex)) fail();
+              out += String.fromCharCode(parseInt(hex, 16));
+              pos += 4;
+            } else fail();
+          } else {
+            if (ch.charCodeAt(0) < 32) fail();
+            out += ch;
+          }
+        }
+        fail();
+      }
+      function numberValue() {
+        var match = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+\-]?[0-9]+)?/.exec(text.slice(pos));
+        if (!match) fail();
+        pos += match[0].length;
+        return Number(match[0]);
+      }
+      function value() {
+        var ch, result, key;
+        whitespace();
+        ch = text.charAt(pos);
+        if (ch === '"') return stringValue();
+        if (ch === "{") {
+          pos++;
+          result = {};
+          whitespace();
+          if (text.charAt(pos) === "}") { pos++; return result; }
+          while (pos < text.length) {
+            whitespace();
+            if (text.charAt(pos) !== '"') fail();
+            key = stringValue();
+            whitespace();
+            if (text.charAt(pos++) !== ":") fail();
+            result[key] = value();
+            whitespace();
+            ch = text.charAt(pos++);
+            if (ch === "}") return result;
+            if (ch !== ",") fail();
+          }
+          fail();
+        }
+        if (ch === "[") {
+          pos++;
+          result = [];
+          whitespace();
+          if (text.charAt(pos) === "]") { pos++; return result; }
+          while (pos < text.length) {
+            result.push(value());
+            whitespace();
+            ch = text.charAt(pos++);
+            if (ch === "]") return result;
+            if (ch !== ",") fail();
+          }
+          fail();
+        }
+        if (ch === "-" || (ch >= "0" && ch <= "9")) return numberValue();
+        if (text.substr(pos, 4) === "true") { pos += 4; return true; }
+        if (text.substr(pos, 5) === "false") { pos += 5; return false; }
+        if (text.substr(pos, 4) === "null") { pos += 4; return null; }
+        fail();
+      }
+
+      var result = value();
+      whitespace();
+      if (pos !== text.length) fail();
+      return result;
+    };
+  }
+})(JSON);
+
 var MulticutHost = (function () {
   var TICKS_PER_SECOND = 254016000000; // Premiere's internal time unit
 
