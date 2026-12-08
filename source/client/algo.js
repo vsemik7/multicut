@@ -1,6 +1,8 @@
 /* Multicut — cut decision algorithm (based on Podclip, MIT). Pure function, no DOM. */
 (function () {
   var SAMPLE_MS = 50;
+  var ONSET_DB = 6;    // how far below the threshold a phrase may start
+  var ONSET_BACK = 6;  // samples (0.3 s) we may walk back to find it
   var OVERLAP_HOLD = { off: Infinity, low: 1.2, medium: 0.6, high: 0.25 }; // seconds of crosstalk before going wide
 
   function decideEdits(curves, st, totalDur, range) {
@@ -36,6 +38,14 @@
       singleCam["A" + s] = pickCamera(one);
     }
     function db(k, i) { var cv = curves[k]; var v = cv ? cv[i] : -120; return (v === undefined || !isFinite(v)) ? -120 : v; }
+    // the threshold is crossed a little after the first sound of a phrase:
+    // walk back over the rising edge (up to ONSET_BACK) so a soft first
+    // syllable is not cut off
+    function phraseStart(k, j) {
+      var floor = st.thresholds[k] - ONSET_DB, lim = Math.max(from, j - ONSET_BACK);
+      while (j > lim && db(k, j - 1) > floor && db(k, j - 1) <= db(k, j) + 1) j--;
+      return j;
+    }
     function loudest(set, i) {
       var best = null, bd = -Infinity;
       for (var k in set) { var v = db(k, i); if (v > bd) { bd = v; best = k; } }
@@ -50,10 +60,10 @@
     var overlapN = OVERLAP_HOLD[st.wideFreq] === Infinity ? Infinity : Math.round(OVERLAP_HOLD[st.wideFreq] * sps);
     var silenceN = st.silenceWide > 0 ? Math.round(st.silenceWide * sps) : Infinity;
 
-    var att = {}, rel = {}, latch = {};
-    for (s = 1; s <= N; s++) { att["A" + s] = 0; rel["A" + s] = 0; latch["A" + s] = false; }
+    var att = {}, rel = {}, latch = {}, onset = {};
+    for (s = 1; s <= N; s++) { att["A" + s] = 0; rel["A" + s] = 0; latch["A" + s] = false; onset["A" + s] = -1; }
 
-    var current = null, candidate = null, candSince = -1, lastCut = from;
+    var current = null, candidate = null, candSince = -1, candOnset = -1, lastCut = from;
     var overlapSince = -1, silentFor = 0;
     var events = [];
 
@@ -63,10 +73,11 @@
         var k = "A" + s;
         if (db(k, i) > st.thresholds[k]) {
           att[k]++; rel[k] = releaseN;
-          if (att[k] >= attackN) latch[k] = true;
+          // remember where this phrase really started (first sample above threshold)
+          if (att[k] >= attackN) { if (!latch[k]) onset[k] = phraseStart(k, i - att[k] + 1); latch[k] = true; }
         } else {
           att[k] = 0;
-          if (rel[k] > 0) rel[k]--; else latch[k] = false;
+          if (rel[k] > 0) rel[k]--; else { latch[k] = false; onset[k] = -1; }
         }
         if (latch[k]) q[k] = true;
       }
@@ -94,16 +105,34 @@
         }
         want = pickCamera(q);
         if (want === null) {
-          var ld = loudest(q, i);
-          want = (ld && singleCam[ld]) || current;
+          // nobody's camera shows them all: keep the shot while the person in
+          // it is still talking/laughing instead of chasing whoever is loudest
+          // this instant (bleed makes that flicker)
+          var curSet = current !== null && cams[current - 1] ? cams[current - 1].set : null, stay = false;
+          if (curSet) for (var cq in q) if (curSet[cq]) stay = true;
+          if (stay) want = current;
+          else {
+            var ld = loudest(q, i);
+            want = (ld && singleCam[ld]) || current;
+          }
         }
       }
       if (want === null) want = current;
 
-      if (want === current) { candidate = null; candSince = -1; continue; }
-      if (candidate !== want) { candidate = want; candSince = i; if (current !== null || delayN > 0) continue; }
+      if (want === current) { candidate = null; candSince = -1; candOnset = -1; continue; }
+      if (candidate !== want) {
+        candidate = want; candSince = i;
+        // the cut belongs at the start of the speech that triggered it, not at
+        // the moment it was detected (attack + delay later)
+        candOnset = i;
+        // only a phrase that is just being recognised moves the cut back; a
+        // speaker who has been talking for a while keeps the cut where the
+        // switch actually happens
+        for (var qq in q) if (onset[qq] >= 0 && i - onset[qq] <= attackN + ONSET_BACK + 1 && onset[qq] < candOnset) candOnset = onset[qq];
+        if (current !== null || delayN > 0) continue;
+      }
       if (current === null || ((i - candSince) >= delayN && (i - lastCut) >= minShotN)) {
-        var cutAt = current === null ? from : Math.max(lastCut + 1, i - leadN);
+        var cutAt = current === null ? from : Math.max(lastCut + 1, candOnset - leadN);
         events.push({ sample: cutAt, cam: candidate });
         current = candidate; lastCut = cutAt; candidate = null; candSince = -1;
       }
@@ -118,50 +147,100 @@
     var reactionCount = 0;
     if (st.reactions && C > 1) events = addReactions(events);
 
-    // Reactions: a short burst (laugh, "ahaha") where another mic is clearly
-    // the loudest gets a short shot of that person, even below minimum shot.
+    // Reactions: someone who laughs (a short loud burst where their mic is
+    // clearly the loudest) gets their own shot for as long as they laugh.
+    // When another person starts laughing meanwhile, the cut goes on to them
+    // instead of back to the main shot, so a group laugh plays as a chain.
     function addReactions(list) {
       var minN = Math.max(1, Math.round((st.reactionMin || 0.2) * sps));
-      var maxN = Math.round(2.5 * sps);
-      var lenN = Math.max(1, Math.round((st.reactionLen || 1.2) * sps));
-      var gapN = Math.round(3 * sps);
+      var lenN = Math.max(1, Math.round((st.reactionLen || 1.2) * sps)); // shortest reaction shot
+      var maxLaughN = Math.round(4 * sps);      // longer than this is talking, not a laugh
+      var maxShotN = Math.round(3 * sps);       // one person's reaction shot at most
+      var holdN = Math.round(0.8 * sps);        // stay on a reaction at least this long before handing over
+      var tailN = Math.round(0.2 * sps);        // keep the laugh's tail
+      var gapClose = Math.round(0.25 * sps);    // short dips inside one laugh
+      var gapN = Math.round(2 * sps);           // pause between separate reaction chains
       var edgeN = Math.round(0.6 * sps);
       var bursts = [];
-      var cur = null, runStart = -1;
-      for (var x = from; x <= to; x++) {
-        var who = null;
-        if (x < to) {
-          var best = null, bv = -Infinity, sv = -Infinity;
-          for (var sx = 1; sx <= N; sx++) {
-            var kk = "A" + sx, v = db(kk, x);
-            if (v > bv) { sv = bv; bv = v; best = kk; } else if (v > sv) sv = v;
+      // per speaker: runs above their own threshold (small dips closed) in
+      // which they were clearly the loudest for at least minN samples
+      for (var sx = 1; sx <= N; sx++) {
+        var kk = "A" + sx, thr = st.thresholds[kk];
+        if (!singleCam[kk]) continue;
+        var a = -1, lastOn = -1, lead = 0, peak = -1, peakDb = -120;
+        for (var x = from; x <= to; x++) {
+          var on = x < to && db(kk, x) > thr;
+          if (on) {
+            if (a < 0) { a = x; lead = 0; peak = -1; peakDb = -120; }
+            if (db(kk, x) > peakDb) peakDb = db(kk, x);
+            lastOn = x;
+            var other = -Infinity;
+            for (var oy = 1; oy <= N; oy++) if (oy !== sx) other = Math.max(other, db("A" + oy, x));
+            if (db(kk, x) - other >= 3) { lead++; if (peak < 0) peak = x; }
+          } else if (a >= 0 && (x - lastOn > gapClose || x >= to)) {
+            var len = lastOn + 1 - a;
+            // a sharp laugh may lead the others only briefly but stands out a lot
+            if ((lead >= minN || (lead >= 2 && peakDb >= thr + 12)) && len >= minN && len <= maxLaughN) bursts.push({ k: kk, a: phraseStart(kk, Math.max(a, peak - ONSET_BACK)), b: lastOn + 1 });
+            a = -1;
           }
-          if (best && bv > st.thresholds[best] && bv - sv >= 3) who = best;
-        }
-        if (who !== cur) {
-          if (cur && x - runStart >= minN && x - runStart <= maxN) bursts.push({ k: cur, a: runStart, b: x });
-          cur = who; runStart = x;
         }
       }
-      var out = list.slice();
-      var lastReaction = -Infinity;
+      bursts.sort(function (p, q) { return p.a - q.a; });
+
+      // build chains of overlapping laughs
+      var chains = [], ch = null;
       bursts.forEach(function (bu) {
-        var cam = singleCam[bu.k];
-        if (!cam) return;
-        // shot that contains the burst start
+        if (ch && bu.a < ch.end + tailN) {
+          var last = ch.shots[ch.shots.length - 1];
+          if (bu.k === last.k) { ch.end = Math.max(ch.end, bu.b); last.b = Math.max(last.b, bu.b); return; }
+          if (bu.b <= last.b) return;                 // laugh inside the current one: stay
+          ch.shots.push({ k: bu.k, a: Math.max(bu.a, last.a + holdN), b: bu.b });
+          ch.end = Math.max(ch.end, bu.b);
+          return;
+        }
+        ch = { shots: [{ k: bu.k, a: bu.a, b: bu.b }], end: bu.b };
+        chains.push(ch);
+      });
+
+      if (typeof window !== "undefined") window.__multicutChains = chains; // debugging
+      var out = list.slice(), lastReaction = -Infinity;
+      chains.forEach(function (c) {
+        // shot that contains the chain start
         var idx = -1;
-        for (var q = out.length - 1; q >= 0; q--) if (out[q].sample <= bu.a) { idx = q; break; }
+        for (var q = out.length - 1; q >= 0; q--) if (out[q].sample <= c.shots[0].a) { idx = q; break; }
         if (idx < 0) return;
         var shotCam = out[idx].cam;
-        var cams0 = cams[cam - 1];
-        if (shotCam === cam || (cams[shotCam - 1] && cams[shotCam - 1].set[bu.k])) return; // already in frame
-        var rs = Math.max(from, bu.a - leadN), re = rs + lenN;
         var shotStart = out[idx].sample, shotEnd = (idx + 1 < out.length) ? out[idx + 1].sample : to;
-        if (rs - shotStart < edgeN || shotEnd - re < edgeN) return;
+        // laughs of people already in the main shot add nothing
+        var shots = c.shots.filter(function (sh) { var cm = cams[shotCam - 1]; return !(cm && cm.set[sh.k]); });
+        if (!shots.length) return;
+        var rs = Math.max(from, shots[0].a - leadN);
+        if (rs - shotStart < edgeN) return;
         if (rs - lastReaction < gapN) return;
-        out.splice(idx + 1, 0, { sample: rs, cam: cam }, { sample: re, cam: shotCam });
+        var ev = [], t0 = rs;
+        for (var j = 0; j < shots.length; j++) {
+          var cam = singleCam[shots[j].k];
+          var startAt = j === 0 ? rs : Math.max(shots[j].a - leadN, t0 + holdN);
+          var nextA = j + 1 < shots.length ? Math.max(shots[j + 1].a - leadN, startAt + holdN) : Infinity;
+          var stopAt = Math.min(nextA, Math.max(startAt + lenN, shots[j].b + tailN), startAt + maxShotN);
+          if (stopAt - startAt < Math.min(lenN, holdN)) continue;
+          if (ev.length && ev[ev.length - 1].cam === cam) { ev[ev.length - 1].end = stopAt; t0 = startAt; continue; }
+          ev.push({ sample: startAt, cam: cam, end: stopAt });
+          t0 = startAt;
+          if (stopAt < nextA) break;                // chain broke: back to the main shot
+        }
+        // the chain lives inside the main shot; if it reaches the shot's end,
+        // the next main cut simply takes over from the reaction
+        ev = ev.filter(function (e) { return shotEnd - e.sample >= holdN; });
+        if (!ev.length) return;
+        var re = ev[ev.length - 1].end, runsOut = shotEnd - re < edgeN;
+        if (runsOut) re = shotEnd;
+        var ins = [];
+        ev.forEach(function (e) { ins.push({ sample: e.sample, cam: e.cam }); });
+        if (!runsOut) ins.push({ sample: re, cam: shotCam });
+        Array.prototype.splice.apply(out, [idx + 1, 0].concat(ins));
         lastReaction = re;
-        reactionCount++;
+        reactionCount += ev.length;
       });
       return normalize(out);
     }

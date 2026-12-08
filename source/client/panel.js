@@ -24,11 +24,11 @@
   // ===================================================================
   var TEMPOS = {
     fast:   { wideFreq: "high",   minShot: 1.0, maxShot: 0,  cutawayLen: 2.0, silenceWide: 0,   reactions: true,  reactionLen: 1.0, reactionMin: 0.2,
-              delayCuts: 0.06, leadIn: 0.12, attack: 0.25, release: 0.35 },
+              delayCuts: 0.06, leadIn: 0.04, attack: 0.25, release: 0.35 },
     medium: { wideFreq: "medium", minShot: 2.0, maxShot: 15, cutawayLen: 2.5, silenceWide: 0,   reactions: true,  reactionLen: 1.4, reactionMin: 0.4,
-              delayCuts: 0.15, leadIn: 0.15, attack: 0.4,  release: 0.5 },
+              delayCuts: 0.15, leadIn: 0.04, attack: 0.4,  release: 0.5 },
     slow:   { wideFreq: "low",    minShot: 3.5, maxShot: 25, cutawayLen: 3.0, silenceWide: 4,   reactions: false, reactionLen: 1.5, reactionMin: 0.5,
-              delayCuts: 0.3,  leadIn: 0.2,  attack: 0.6,  release: 0.8 }
+              delayCuts: 0.3,  leadIn: 0.08, attack: 0.6,  release: 0.8 }
   };
   var TEMPO_KEYS = Object.keys(TEMPOS.fast);
 
@@ -757,6 +757,7 @@
   function computeFrom(analysis, st) {
     log(t("computing"), "info");
     var edl = window.MulticutAlgo.decideEdits(analysis.curves, toAlgo(st), analysis.totalDur, null);
+    window.__multicutLast = { curves: analysis.curves, st: toAlgo(st), totalDur: analysis.totalDur, edl: edl }; // for debugging
     log(t("cutEvents", { n: Math.max(0, edl.eventCount - 1) }), "ok");
     if (st.reactions) log(t("reactionsLog", { n: edl.stats.reactions }), "ok");
     var used = 0;
