@@ -53,7 +53,7 @@ Requirements: macOS (Apple silicon or Intel), Premiere Pro 2022 or newer.
 
 ## Building from source
 
-`source/` is the CEP extension. For development, copy or symlink it to `~/Library/Application Support/Adobe/CEP/extensions/com.mediumquality.multicut` and enable unsigned panels:
+`source/` is the CEP extension. For development, copy or symlink it to `~/Library/Application Support/Adobe/CEP/extensions/com.vsemik.multicut` and enable unsigned panels:
 
 ```bash
 for v in 9 10 11 12 13 14; do defaults write com.adobe.CSXS.$v PlayerDebugMode 1; done

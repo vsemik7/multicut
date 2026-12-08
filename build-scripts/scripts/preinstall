@@ -1,4 +1,6 @@
 #!/bin/bash
 # clean upgrade: remove a previous Multicut install
+rm -rf "/Library/Application Support/Adobe/CEP/extensions/com.vsemik.multicut"
+# old bundle ID used before 1.2.5
 rm -rf "/Library/Application Support/Adobe/CEP/extensions/com.mediumquality.multicut"
 exit 0

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="11.0" ExtensionBundleId="com.mediumquality.multicut" ExtensionBundleVersion="1.2.4"
+<ExtensionManifest Version="11.0" ExtensionBundleId="com.vsemik.multicut" ExtensionBundleVersion="1.2.5"
                    ExtensionBundleName="Multicut"
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
     <ExtensionList>
-        <Extension Id="com.mediumquality.multicut" Version="1.2.4"/>
+        <Extension Id="com.vsemik.multicut" Version="1.2.5"/>
     </ExtensionList>
     <ExecutionEnvironment>
         <HostList>
@@ -17,7 +17,7 @@
         </RequiredRuntimeList>
     </ExecutionEnvironment>
     <DispatchInfoList>
-        <Extension Id="com.mediumquality.multicut">
+        <Extension Id="com.vsemik.multicut">
             <DispatchInfo>
                 <Resources>
                     <MainPath>./client/index.html</MainPath>

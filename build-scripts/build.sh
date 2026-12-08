@@ -1,11 +1,11 @@
 #!/bin/bash
 # Build a signed Multicut installer.
-#   VERSION=1.2.4 ./build-scripts/build.sh
+#   VERSION=1.2.5 ./build-scripts/build.sh
 # Needs: signing/multicut.p12 + signing/password.txt (your own self-signed cert),
 #        ZXPSignCmd 4.1.3 in build-scripts/tools/ (https://github.com/Adobe-CEP/CEP-Resources).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; V="${VERSION:?set VERSION}"
-W="$(mktemp -d)"; ID=com.mediumquality.multicut
+W="$(mktemp -d)"; ID=com.vsemik.multicut
 mkdir -p "$W/src" "$W/pkgs"
 rsync -a --exclude .debug --exclude .DS_Store "$ROOT/source/" "$W/src/$ID/"
 "$ROOT/build-scripts/tools/ZXPSignCmd" -sign "$W/src/$ID" "$W/Multicut.zxp" "$ROOT/signing/multicut.p12" "$(cat "$ROOT/signing/password.txt")"
